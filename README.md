@@ -9,9 +9,36 @@ Aegis lets teams apply shared rules to AI agents and coding assistants. An appli
 | Manage Claude Code or Codex | [Assistant setup](docs/CODING_ASSISTANT_GOVERNANCE.md) and [plugin installation](https://github.com/piranav/aegis-sdk/tree/main/plugins/aegis) |
 | Operate an instance | [Deployment](docs/PRODUCTION_DEPLOYMENT.md) and [security](SECURITY.md) |
 
+## Prerequisites and API keys
+
+**You can run Aegis locally without buying an API key.** The launcher generates
+local passwords and signing and encryption secrets. You can sign in, register
+agents, test policies, inspect audit events and screen results with local
+detectors. The default keyword rules are for development and demos. They
+cannot judge meaning like a model, and the Assistant needs a model provider.
+
+| What you want to do | Credential | Where to get it |
+| --- | --- | --- |
+| Classify actions and screen results with Jev | `TYPESAFE_API_KEY` | [TypeSafe console](https://console.typesafe.ai/) |
+| Use OpenAI for classification, Jev action fallback or the Assistant | `OPENAI_API_KEY` | [OpenAI API keys](https://platform.openai.com/api-keys) |
+| Use Claude for classification or the Assistant | `ANTHROPIC_API_KEY` | [Claude API keys](https://platform.claude.com/keys/api-keys) |
+| Use Gemini for classification | `GOOGLE_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) |
+| Deliver real email instead of using the local inbox | `RESEND_API_KEY` | [Resend](https://resend.com/api-keys) and [email settings](docs/LOCAL_DEPLOYMENT.md) |
+| Connect a Python agent to Aegis | `AEGIS_API_KEY` | Register the agent under **Agents** in your dashboard and save its one-time key |
+
+**Choose only the services you need.** For local model access, copy
+[`ai.env.example`](ai.env.example) to `.local/deploy/ai.env` and fill in the
+keys you want. A Jev key alone enables Jev. Adding an OpenAI key also enables
+action fallback unless you disable it. Read the [local setup and cost example](docs/LOCAL_DEPLOYMENT.md#model-keys-and-costs)
+before sending real tool data. For production, configure [the server environment](docs/PRODUCTION_DEPLOYMENT.md#production-model-keys).
+
+Keep platform keys on the server. An agent uses its own Aegis key and supplies
+its own model credentials for inference. Claude Code and Codex plugins use
+[an invitation code](docs/CODING_ASSISTANT_GOVERNANCE.md).
+
 ## Run locally
 
-Use macOS or Linux with Git, Python 3.11+, Node.js 22+, npm and Docker Compose. Start Docker, then run these commands from the checkout.
+Use macOS or Linux with Git, Python 3.11+, Node.js 22+ (24 recommended), npm and Docker Compose. Start Docker, then run these commands from the checkout.
 
 ```sh
 ./aegis-local --verify

@@ -22,6 +22,7 @@ aegis-local
 compose.local.yml
 
 .env
+ai.env
 .env.*
 !.env.example
 *.pem

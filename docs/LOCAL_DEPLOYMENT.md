@@ -23,9 +23,59 @@ Open **http://localhost:3000**. The local owner account's email and generated pa
 are in `.local/deploy/access.json`. Run `./aegis-local --no-seed` to start without that
 account and sign up the first owner at `/signup` instead (sticky; `--seed` restores it). This file and the generated stack secrets are
 private to your user and ignored by Git. The seeded organization is **Aegis Local**.
-The operator supplies model-provider keys for action classification and the Assistant. For a local instance, put them in `.local/deploy/ai.env`
-(`OPENAI_API_KEY=`, `ANTHROPIC_API_KEY=`, optionally `GOOGLE_API_KEY=`); without that file
-the built-in pattern classifier is used, so governance works with no keys at all.
+
+## Model keys and costs
+
+Skip this section for a local demo with no provider charges. To enable model
+calls, choose a provider from the [key directory](../README.md#prerequisites-and-api-keys).
+Run these commands from the repository root. They preserve an existing file.
+
+```sh
+mkdir -p .local/deploy
+chmod 700 .local/deploy
+test -e .local/deploy/ai.env || cp ai.env.example .local/deploy/ai.env
+chmod 600 .local/deploy/ai.env
+${EDITOR:-vi} .local/deploy/ai.env
+./aegis-local
+```
+
+Fill in only the keys you need. Use one assignment per line without `export`
+or trailing comments. The launcher ignores model keys from the parent shell
+and other configuration files. It reports the action classifier on startup.
+Restart with `./aegis-local` after edits. To return to a keyless demo, clear
+the keys and provider override and restart.
+
+| In `.local/deploy/ai.env` | Local action classifier |
+| --- | --- |
+| No keys or explicit `AEGIS_CLASSIFIER_PROVIDER=pattern` | Local rules |
+| Only `TYPESAFE_API_KEY` | Jev without fallback |
+| Jev and OpenAI keys | Jev with OpenAI action fallback unless `AEGIS_CLASSIFIER_FALLBACK=none` |
+| Other keys without Jev | First available of Anthropic, OpenAI, Gemini |
+
+An explicit provider overrides automatic selection. Use `jev`, `openai`,
+`anthropic` or `gemini` with its key. Explicit `auto` selects only among the
+three general model providers. Jev does not provide Assistant chat.
+Keep real keys out of Git, browser code, screenshots and support logs.
+
+### What gets billed
+
+An uncached action check can send tool information to the chosen provider.
+Screening a result can send tool output in a separate request. Jev action
+fallback can send action data to OpenAI if Jev fails. Set
+`AEGIS_CLASSIFIER_FALLBACK=none` to prevent that transfer. Without a working
+classifier, action checks fail closed. Review [result screening](RESULT_SCREENING.md)
+before using sensitive data.
+
+At [TypeSafe's published rate](https://typesafe.ai/pricing) of $0.042 per
+million input tokens, 1,000 Jev requests averaging 2,000 input tokens cost
+about $0.084. This example assumes two million input tokens in total.
+Additional screening, retries and fallback calls can increase the bill.
+Agent inference and Assistant messages are separate usage. Check current
+[OpenAI](https://openai.com/api/pricing/), [Anthropic](https://claude.com/pricing)
+and [Gemini](https://ai.google.dev/gemini-api/docs/pricing) pricing for the
+models you choose. Live verification can make provider calls when enabled.
+
+## Manage the local stack
 
 ```sh
 ./aegis-local status    # Application processes and Docker services

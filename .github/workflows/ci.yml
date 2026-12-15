@@ -13,9 +13,9 @@ jobs:
   pre-commit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
           cache: pip
@@ -35,10 +35,10 @@ jobs:
   dashboard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
       - run: npm ci
@@ -75,8 +75,8 @@ jobs:
       PGPASSWORD: aegis-test
       AEGIS_PLUGIN_CHECKOUT: ${{ github.workspace }}/.local/sdk
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
       - run: pip install -e ".[dev,openai-agents,claude-agent]"
@@ -91,7 +91,7 @@ jobs:
           GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO aegis_kernel_app;
           SQL
       - name: Check out the plugin version pinned by the platform
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: piranav/aegis-sdk
           ref: 2d996150c0e0fb5e15cefcd86a366a9d22f3a1d8

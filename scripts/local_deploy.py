@@ -93,7 +93,6 @@ def settings():
             "AEGIS_NATS_AUDIT_STREAM": "AEGIS_AUDIT",
             "AEGIS_JWT_SECRET": config["jwt_secret"],
             "AEGIS_SECRET_ENCRYPTION_KEY": config["encryption_key"],
-            "AEGIS_CLASSIFIER_PROVIDER": "pattern",
             "AEGIS_ALLOW_CONSOLE_EMAIL": "true",
             "AEGIS_LOCAL_HTTP": "true",
             "AEGIS_API_URL": "http://127.0.0.1:8080",
@@ -127,20 +126,76 @@ def settings():
         "AEGIS_EMAIL_REPLY_TO",
     ) + DIRECTORY_KEYS:
         env.pop(name, None)
-    # AEGIS's own model keys (never customers'). Only .local/deploy/ai.env supplies them, so a
-    # key exported in the parent shell can't silently turn on paid classification.
-    for name in AI_KEYS:
+    # Only ai.env may opt this stack into paid model calls.
+    for name in (
+        *AI_SETTINGS,
+        "GEMINI_API_KEY",
+        "AEGIS_CLASSIFIER_MODEL",
+        "AEGIS_CLASSIFIER_FALLBACK_MODEL",
+        "AEGIS_OUTPUT_SEMANTIC_CLASSIFIER",
+    ):
         env.pop(name, None)
     for name in ("AEGIS_SIGNUP_MODE", "AEGIS_PLATFORM_ADMIN_EMAILS"):
         env.pop(name, None)
-    for file in ("email.env", "directory.env", "ai.env", "platform.env"):
+    for file in ("email.env", "directory.env", "platform.env"):
         env.update(private_env(STATE / file))
-    if any(env.get(name) for name in AI_KEYS[:3]):
-        env["AEGIS_CLASSIFIER_PROVIDER"] = "auto"
+    env.update(private_env(STATE / "ai.env", AI_SETTINGS))
+    if not env.get("AEGIS_CLASSIFIER_PROVIDER"):
+        if env.get("TYPESAFE_API_KEY"):
+            env["AEGIS_CLASSIFIER_PROVIDER"] = "jev"
+        elif any(env.get(key) for key in MODEL_KEYS.values()):
+            env["AEGIS_CLASSIFIER_PROVIDER"] = "auto"
+        else:
+            env["AEGIS_CLASSIFIER_PROVIDER"] = "pattern"
     return env
 
 
-AI_KEYS = ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GOOGLE_API_KEY", "TYPESAFE_API_KEY")
+MODEL_KEYS = {
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "gemini": "GOOGLE_API_KEY",
+}
+AI_SETTINGS = {
+    *MODEL_KEYS.values(),
+    "TYPESAFE_API_KEY",
+    "AEGIS_CLASSIFIER_PROVIDER",
+    "AEGIS_CLASSIFIER_FALLBACK",
+    "AEGIS_TYPESAFE_MODEL",
+}
+
+
+def without_ai_settings(env):
+    return {name: value for name, value in env.items() if name not in AI_SETTINGS}
+
+
+def classifier_summary(env):
+    """Validate before starting services. Never print user-supplied values."""
+    provider = env["AEGIS_CLASSIFIER_PROVIDER"]
+    if provider == "auto":
+        provider = next((p for p, key in MODEL_KEYS.items() if env.get(key)), None)
+        if not provider:
+            raise RuntimeError(
+                "auto needs an Anthropic, OpenAI or Google key in .local/deploy/ai.env"
+            )
+    if provider == "pattern":
+        return "pattern (local rules)"
+    key = {"jev": "TYPESAFE_API_KEY", **MODEL_KEYS}.get(provider)
+    if not key:
+        raise RuntimeError("Invalid AEGIS_CLASSIFIER_PROVIDER in .local/deploy/ai.env")
+    if not env.get(key):
+        raise RuntimeError(f"{provider} needs {key} in .local/deploy/ai.env")
+    if provider == "jev":
+        fallback = env.get("AEGIS_CLASSIFIER_FALLBACK", "openai")
+        if fallback not in {"openai", "none"}:
+            raise RuntimeError(
+                "Use openai or none for AEGIS_CLASSIFIER_FALLBACK in .local/deploy/ai.env"
+            )
+        if fallback == "openai" and env.get("OPENAI_API_KEY"):
+            return "jev (OpenAI fallback)"
+        return "jev (no fallback)"
+    return provider
+
+
 DIRECTORY_KEYS = (
     "AEGIS_GOOGLE_CLIENT_ID",
     "AEGIS_GOOGLE_CLIENT_SECRET",
@@ -153,13 +208,12 @@ PRIVATE_ENV_KEYS = {
     "AEGIS_EMAIL_REPLY_TO",
     "AEGIS_EMAIL_PROVIDER",
     *DIRECTORY_KEYS,
-    *AI_KEYS,
     "AEGIS_SIGNUP_MODE",
     "AEGIS_PLATFORM_ADMIN_EMAILS",
 }
 
 
-def private_env(path):
+def private_env(path, allowed=PRIVATE_ENV_KEYS):
     """Read KEY=VALUE lines from an optional, user-private file of provider credentials."""
 
     if not path.exists():
@@ -169,7 +223,7 @@ def private_env(path):
     values = {}
     for line in path.read_text().splitlines():
         key, sep, value = line.strip().partition("=")
-        if sep and not key.startswith("#") and key in PRIVATE_ENV_KEYS and value.strip():
+        if sep and not key.startswith("#") and key in allowed and value.strip():
             values[key] = value.strip().strip('"').strip("'")
     return values
 
@@ -272,6 +326,9 @@ def prerequisites():
 
 
 def up(env):
+    classifier = classifier_summary(env)
+    api_env = env
+    env = without_ai_settings(env)
     prerequisites()
     print("Starting PostgreSQL, Fuseki, Valkey, and NATS…", flush=True)
     run(COMPOSE + ["up", "-d", "--wait", "--wait-timeout", "180"], env=env)
@@ -308,7 +365,7 @@ def up(env):
     start(
         "api",
         [PYTHON, "-m", "uvicorn", "aegis.api.app:app", "--host", "127.0.0.1", "--port", "8080"],
-        env,
+        api_env,
     )
     wait_http("http://127.0.0.1:8080/healthz")
     start(
@@ -332,11 +389,7 @@ def up(env):
             if env["AEGIS_LOCAL_SEED_OWNER"] == "1"
             else "Create the first owner at http://localhost:3000/signup\n"
         )
-        + (
-            "AI models: platform keys from .local/deploy/ai.env\n"
-            if env["AEGIS_CLASSIFIER_PROVIDER"] == "auto"
-            else "AI models: built-in pattern classifier (add keys to .local/deploy/ai.env)\n"
-        )
+        + f"Action classifier: {classifier} (configure in .local/deploy/ai.env)\n"
         + "Email inbox (Mailpit): http://localhost:58025"
         + (" (Resend delivery is on)" if env.get("RESEND_API_KEY") else "")
         + f"\nLogs: {STATE}\n"
@@ -346,6 +399,7 @@ def up(env):
 
 
 def verify(env):
+    env = without_ai_settings(env)
     wait_http("http://127.0.0.1:8080/healthz", timeout=5)
     wait_http("http://localhost:3000/login", timeout=5)
     if env["AEGIS_LOCAL_SEED_OWNER"] == "1":

@@ -123,10 +123,36 @@ its own nightly dumps (step 9).
      `postgresql+asyncpg://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?ssl=require`
    - `DATABASE_URL`: same host and ref, user `aegis_app.<ref>`; keep `${AEGIS_APP_DB_PASSWORD}`
    - `AEGIS_PLATFORM_ADMIN_EMAILS`: your email (comma-separate several)
+   - [model credentials](#production-model-keys) for semantic classification
    - email settings (step 4) and Grafana settings (step 5)
 
    **Back up `.env` in your password manager.** `AEGIS_SECRET_ENCRYPTION_KEY` decrypts stored
    directory credentials; losing it makes them unrecoverable.
+
+### Production model keys
+
+The supplied Compose configuration starts in `pattern` mode for initial
+checks. Adding keys alone does not switch production to Jev. Before allowing
+real agent traffic, edit the existing entries in `/opt/aegis/.env` and replace
+the placeholders with [server credentials](../README.md#prerequisites-and-api-keys).
+For Jev with OpenAI action fallback, use the following settings.
+
+```dotenv
+AEGIS_CLASSIFIER_PROVIDER=jev
+TYPESAFE_API_KEY=<your TypeSafe key>
+AEGIS_TYPESAFE_MODEL=jev-1.13.0
+AEGIS_OUTPUT_SEMANTIC_CLASSIFIER=auto
+AEGIS_CLASSIFIER_FALLBACK=openai
+OPENAI_API_KEY=<your OpenAI key>
+```
+
+This sends action data and screened results to Jev. Enable fallback only if
+OpenAI is approved to receive action data when Jev fails. For Jev alone, set
+`AEGIS_CLASSIFIER_FALLBACK=none` and leave the OpenAI key blank. The fallback
+applies to action classification only. See [alternative providers](ACTION_CLASSIFICATION.md)
+and [billing](LOCAL_DEPLOYMENT.md#what-gets-billed). Keep the file private
+(mode 600). Recreate the API container after changing its environment and
+check a synthetic decision in the audit log before enabling real traffic.
 
 ## 3. DNS at Hostinger
 

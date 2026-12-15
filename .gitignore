@@ -18,6 +18,7 @@ dashboard/coverage/
 dashboard/tsconfig.tsbuildinfo
 
 .env
+ai.env
 .env.*
 !.env.example
 *.pem
