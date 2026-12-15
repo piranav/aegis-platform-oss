@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Back up PostgreSQL (Supabase) and the Fuseki RDF datasets into backups/, keeping 14 days.
+#   bin/backup          # both
+#   bin/backup db       # PostgreSQL only (run before every migration)
+#   bin/backup fuseki   # RDF datasets only
+# Supabase's free plan has no downloadable backups, so these are the only copies of your data.
+# Enable Hetzner server backups as well so they also leave this machine.
+set -euo pipefail
+umask 077
+
+cd "$(dirname "$0")/.."
+envget() { sed -n "s/^$1=//p" .env | tail -1; }
+MIGRATION_DATABASE_URL="$(envget MIGRATION_DATABASE_URL)"
+FUSEKI_ADMIN_PASSWORD="$(envget FUSEKI_ADMIN_PASSWORD)"
+# Use the client matching the server's major version (dumps aren't portable downwards).
+pg_image() {
+	local major
+	major="$(docker run --rm --network "$1" -e PGURL="$2" postgres:17-alpine \
+		sh -c 'psql "$PGURL" -tAc "SHOW server_version_num"' | cut -c1-2)"
+	echo "postgres:${major:-17}-alpine"
+}
+WHAT="${1:-all}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p backups
+chmod 700 backups
+
+if [[ $WHAT == all || $WHAT == db ]]; then
+	url="${MIGRATION_DATABASE_URL/postgresql+asyncpg:/postgresql:}"
+	url="${url/ssl=require/sslmode=require}"
+	network="$(docker compose ps -q api | xargs -r docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}' 2>/dev/null || true)"
+	docker run --rm --network "${network:-bridge}" -e PGURL="$url" "$(pg_image "${network:-bridge}" "$url")" \
+		sh -c 'pg_dump --format=custom --no-owner --no-privileges --schema=public "$PGURL"' \
+		>"backups/postgres-$STAMP.dump"
+	echo "postgres → backups/postgres-$STAMP.dump"
+fi
+
+if [[ $WHAT == all || $WHAT == fuseki ]]; then
+	auth="admin:$FUSEKI_ADMIN_PASSWORD"
+	datasets="$(docker compose exec -T fuseki wget -qO- --header "Authorization: Basic $(printf %s "$auth" | base64)" \
+		'http://127.0.0.1:3030/$/datasets' | grep -o '"ds.name" *: *"/[^"]*"' | sed 's/.*"\/\([^"]*\)"/\1/' || true)"
+	for ds in $datasets; do
+		docker compose exec -T fuseki wget -qO- --post-data= \
+			--header "Authorization: Basic $(printf %s "$auth" | base64)" \
+			"http://127.0.0.1:3030/\$/backup/$ds" >/dev/null
+	done
+	sleep 5 # Fuseki writes backups asynchronously.
+	docker compose exec -T fuseki tar -C /fuseki -czf - backups >"backups/fuseki-$STAMP.tar.gz"
+	docker compose exec -T fuseki sh -c 'rm -rf /fuseki/backups/*'
+	echo "fuseki   → backups/fuseki-$STAMP.tar.gz ($(echo "$datasets" | wc -w | tr -d ' ') datasets)"
+fi
+
+find backups -type f -mtime +14 -delete

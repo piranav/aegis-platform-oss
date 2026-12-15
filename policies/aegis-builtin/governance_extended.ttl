@@ -1,0 +1,333 @@
+@prefix aegis:  <http://aegis.dev/ontology#> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+# ═══════════════════════════════════════════════════════════════════════
+# Extended defaults (20 additional NodeShapes) — all enforceable with
+# existing ActionContext / ClassifiedAction fields only.
+#
+# Themes: authenticated session for privileged tools; human oversight on
+# Critical/High-risk classes (EU AI Act oversight & logging narratives);
+# target entity for financial/PII/account audit (HIPAA / SOC2 traceability).
+# ═══════════════════════════════════════════════════════════════════════
+
+# ─── 1–4: Session binding for high-abuse surface tools ────────────────
+aegis:ShellCommandSessionShape a sh:NodeShape ;
+    sh:targetClass aegis:ShellCommandAction ;
+    sh:name "Shell command authenticated session" ;
+    sh:description "Shell execution must run under an authenticated principal for attribution." ;
+    sh:property [
+        sh:path aegis:hasUserContext ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "Shell commands require authenticated user context." ;
+        sh:severity sh:Violation ;
+    ] .
+
+aegis:FileAccessSessionShape a sh:NodeShape ;
+    sh:targetClass aegis:FileAccessAction ;
+    sh:name "File access authenticated session" ;
+    sh:description "Filesystem tools must run under an authenticated principal." ;
+    sh:property [
+        sh:path aegis:hasUserContext ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "File access actions require authenticated user context." ;
+        sh:severity sh:Violation ;
+    ] .
+
+aegis:GitCommitSessionShape a sh:NodeShape ;
+    sh:targetClass aegis:GitCommitAction ;
+    sh:name "Git operation authenticated session" ;
+    sh:description "VCS mutations must tie to an authenticated principal." ;
+    sh:property [
+        sh:path aegis:hasUserContext ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "Git operations require authenticated user context." ;
+        sh:severity sh:Violation ;
+    ] .
+
+aegis:DestructiveSessionShape a sh:NodeShape ;
+    sh:targetClass aegis:DestructiveAction ;
+    sh:name "Destructive action authenticated session" ;
+    sh:description "Irreversible actions require both human approval (base shape) and an authenticated session." ;
+    sh:property [
+        sh:path aegis:hasUserContext ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "Destructive actions require authenticated user context." ;
+        sh:severity sh:Violation ;
+    ] .
+
+# ─── 5–13: Critical risk ⇒ explicit human approval (sh:not bad state) ─
+aegis:FinancialCriticalHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:FinancialAction ;
+    sh:name "Financial critical human oversight" ;
+    sh:message "Critical-risk financial actions require explicit human approval." ;
+    sh:description "EU AI Act-style oversight: critical-risk financial tools require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:CriticalRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:PIICriticalHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:PIIAccess ;
+    sh:name "PII critical human oversight" ;
+    sh:message "Critical-risk PII access requires explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:CriticalRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:DatabaseCriticalHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:DatabaseQuery ;
+    sh:name "Database critical human oversight" ;
+    sh:message "Critical-risk database queries require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:CriticalRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:CommunicationCriticalHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:CommunicationAction ;
+    sh:name "Communication critical human oversight" ;
+    sh:message "Critical-risk outbound communications require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:CriticalRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:PackageCriticalHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:PackageInstallAction ;
+    sh:name "Package install critical human oversight" ;
+    sh:message "Critical-risk package installs require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:CriticalRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:NetworkCriticalHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:NetworkRequestAction ;
+    sh:name "Network critical human oversight" ;
+    sh:message "Critical-risk network requests require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:CriticalRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:AccountCriticalHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:AccountModification ;
+    sh:name "Account modification critical human oversight" ;
+    sh:message "Critical-risk account modifications require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:CriticalRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:ShellCriticalHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:ShellCommandAction ;
+    sh:name "Shell critical human oversight" ;
+    sh:message "Critical-risk shell commands require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:CriticalRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:GitCriticalHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:GitCommitAction ;
+    sh:name "Git critical human oversight" ;
+    sh:message "Critical-risk git operations require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:CriticalRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+# ─── 14–16: Audit subject / beneficiary identifiers ───────────────────
+aegis:PIIAccessTargetEntityShape a sh:NodeShape ;
+    sh:targetClass aegis:PIIAccess ;
+    sh:name "PII access target entity" ;
+    sh:description "Record which data subject or record set is touched (audit / GDPR accountability)." ;
+    sh:property [
+        sh:path aegis:targetEntity ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "PII access must declare aegis:targetEntity (data subject or record identifier)." ;
+        sh:severity sh:Violation ;
+    ] .
+
+aegis:MoneyTransferTargetEntityShape a sh:NodeShape ;
+    sh:targetClass aegis:MoneyTransfer ;
+    sh:name "Money transfer beneficiary or account reference" ;
+    sh:property [
+        sh:path aegis:targetEntity ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Money transfers must declare aegis:targetEntity (beneficiary or account reference)." ;
+        sh:severity sh:Violation ;
+    ] .
+
+aegis:AccountModificationTargetEntityShape a sh:NodeShape ;
+    sh:targetClass aegis:AccountModification ;
+    sh:name "Account modification target entity" ;
+    sh:property [
+        sh:path aegis:targetEntity ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Account modifications must declare aegis:targetEntity (account identifier)." ;
+        sh:severity sh:Violation ;
+    ] .
+
+# ─── 17–20: High risk ⇒ human approval (lighter tier than Critical) ───
+aegis:FinancialHighRiskHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:FinancialAction ;
+    sh:name "Financial high-risk human oversight" ;
+    sh:message "High-risk financial actions require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:HighRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:PIIHighRiskHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:PIIAccess ;
+    sh:name "PII high-risk human oversight" ;
+    sh:message "High-risk PII access requires explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:HighRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:DatabaseHighRiskHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:DatabaseQuery ;
+    sh:name "Database high-risk human oversight" ;
+    sh:message "High-risk database queries require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:HighRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+aegis:MoneyTransferHighRiskHumanOversightShape a sh:NodeShape ;
+    sh:targetClass aegis:MoneyTransfer ;
+    sh:name "Money transfer high-risk human oversight" ;
+    sh:message "High-risk money transfers require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:hasRiskLevel ;
+            sh:hasValue aegis:HighRisk ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .

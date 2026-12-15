@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+dist
+coverage
+.turbo
+.env*
+tsconfig.tsbuildinfo
+Dockerfile
+.dockerignore
+**/.DS_Store

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Day-to-day operations on the production host.
+#   bin/aegis signup-code create --email founder@company.com   # issue an organization code
+#   bin/aegis signup-code create --uses 10 --days 30 --label "Pilot cohort"
+#   bin/aegis signup-code list
+#   bin/aegis signup-code revoke AEG-7K2M
+#   bin/aegis status | logs [service] | restart [service]
+#   bin/aegis audit-retention        # runs nightly from cron
+#   bin/aegis prune-untracked-usage [--probe-session KEY] [--apply]   # dry run unless --apply
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+compose() { docker compose --env-file .env "$@"; }
+
+case "${1:-}" in
+signup-code)
+	shift
+	compose run --rm --no-deps tools python -m scripts.signup_codes "$@"
+	;;
+audit-retention)
+	compose run --rm --no-deps tools aegis-audit-retention
+	;;
+prune-untracked-usage)
+	shift
+	# Writes its backup as the deploy user, into the host's backups/.
+	mkdir -p backups && chmod 700 backups
+	compose run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PWD/backups:/backups" \
+		tools python -m scripts.prune_untracked_usage --backup-dir /backups "$@"
+	;;
+status)
+	compose ps
+	;;
+logs)
+	shift
+	compose logs --tail 200 -f "$@"
+	;;
+restart)
+	shift
+	compose restart "$@"
+	;;
+*)
+	sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+	exit 1
+	;;
+esac

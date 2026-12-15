@@ -1,0 +1,42 @@
+# TLS certificates are issued automatically by Let's Encrypt once DNS points here.
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	# The audit WebSocket and signup links carry secrets in the query string.
+	log {
+		output stdout
+		format filter {
+			request>uri query {
+				replace token REDACTED
+				replace code REDACTED
+			}
+			request>headers>Authorization replace REDACTED
+			request>headers>Cookie replace REDACTED
+			request>headers>X-Api-Key replace REDACTED
+			resp_headers>Set-Cookie replace REDACTED
+		}
+	}
+}
+
+{$API_DOMAIN} {
+	import common
+	# Prometheus metrics are scraped privately by Alloy, never served publicly.
+	@internal path /metrics /metrics/*
+	respond @internal 404
+	reverse_proxy api:8080
+}
+
+{$APP_DOMAIN} {
+	import common
+	header X-Frame-Options DENY
+	reverse_proxy dashboard:3000
+}

@@ -1,0 +1,20 @@
+@prefix aegis:  <http://aegis.dev/ontology#> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+# ─── HIPAA: PHI access requires audit justification ──────────────────
+# The core PHIAccessShape already requires user context + approval.
+# This additional shape enforces that a target entity is always recorded,
+# ensuring the audit trail can identify whose PHI was accessed.
+
+aegis:PHIAuditShape a sh:NodeShape ;
+    sh:targetClass aegis:PHIAccess ;
+    sh:name "PHI audit trail governance" ;
+    sh:description "PHI access must always record the target patient/entity for HIPAA compliance." ;
+    sh:property [
+        sh:path aegis:targetEntity ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "PHI access must identify the target patient or entity (HIPAA audit requirement)." ;
+        sh:severity sh:Violation ;
+    ] .

@@ -1,0 +1,58 @@
+@prefix aegis:  <http://aegis.dev/ontology#> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+# ═══════════════════════════════════════════════════════════════════════
+# Output evaluation shapes (NN-5)
+# Enforce constraints on tool RESULT content after execution.
+# ═══════════════════════════════════════════════════════════════════════
+
+# ─── Credentials in results are never acceptable ──────────────────────
+aegis:ResultCredentialLeakShape a sh:NodeShape ;
+    sh:targetSubjectsOf aegis:resultContainsCredentials ;
+    sh:name "Result credential leak prevention" ;
+    sh:description "Tool results must never expose API keys, tokens, passwords, SSNs, government identifiers, or other credentials." ;
+    sh:property [
+        sh:path aegis:resultContainsCredentials ;
+        sh:hasValue false ;
+        sh:message "Tool result contains credentials or credential-like regulated identifiers (API keys, tokens, passwords, SSNs, or government IDs) -- blocked." ;
+        sh:severity sh:Violation ;
+    ] .
+
+# ─── PII in results requires authenticated user context ───────────────
+aegis:ResultPIILeakShape a sh:NodeShape ;
+    sh:targetSubjectsOf aegis:resultContainsPII ;
+    sh:name "Result PII leak prevention" ;
+    sh:description "Tool results containing PII require an authenticated user session." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:resultContainsPII ;
+            sh:hasValue true ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:hasUserContext ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .
+
+# ─── PHI in results requires human approval ──────────────────────────
+aegis:ResultPHILeakShape a sh:NodeShape ;
+    sh:targetSubjectsOf aegis:resultContainsPHI ;
+    sh:name "Result PHI leak prevention" ;
+    sh:description "Tool results containing PHI require explicit human approval." ;
+    sh:not [
+        a sh:NodeShape ;
+        sh:property [
+            sh:path aegis:resultContainsPHI ;
+            sh:hasValue true ;
+            sh:minCount 1 ;
+        ] ;
+        sh:property [
+            sh:path aegis:requiresHumanApproval ;
+            sh:hasValue false ;
+            sh:minCount 1 ;
+        ] ;
+    ] .

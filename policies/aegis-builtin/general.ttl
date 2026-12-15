@@ -1,0 +1,16 @@
+@prefix aegis:  <http://aegis.dev/ontology#> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+# ─── Communication actions require user context ──────────────────────
+aegis:CommunicationShape a sh:NodeShape ;
+    sh:targetClass aegis:CommunicationAction ;
+    sh:name "Communication action governance" ;
+    sh:description "Outbound communications require authenticated user context." ;
+    sh:property [
+        sh:path aegis:hasUserContext ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "Outbound communication actions require authenticated user context." ;
+        sh:severity sh:Violation ;
+    ] .

@@ -1,0 +1,201 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Aegis design tokens.
+ * Palette is oxidized copper (#4A8C7E) on a warm-near-black canvas with a green undertone.
+ * All values are HSL triplets so Tailwind can compose with /opacity modifiers.
+ */
+@layer base {
+  :root {
+    /* Light theme — warm paper, used sparingly */
+    --background: 80 12% 96%;             /* #F2F4EE */
+    --foreground: 150 18% 10%;            /* #131F19 */
+    --card: 0 0% 100%;
+    --card-foreground: 150 18% 10%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 150 18% 10%;
+    --primary: 168 32% 42%;               /* #4A8C7E oxidized copper */
+    --primary-foreground: 80 18% 97%;
+    --secondary: 80 10% 90%;
+    --secondary-foreground: 150 18% 12%;
+    --muted: 80 10% 92%;
+    --muted-foreground: 150 8% 38%;
+    --accent: 168 32% 42%;
+    --accent-foreground: 80 18% 97%;
+    --warn: 28 65% 52%;                   /* #C77A36 burnt copper */
+    --warn-foreground: 30 30% 8%;
+    --destructive: 4 58% 50%;             /* #C5453B oxidized red */
+    --destructive-foreground: 0 0% 98%;
+    --success: 92 24% 54%;                /* #7FA86B sage */
+    --success-foreground: 100 30% 8%;
+    --border: 100 8% 84%;
+    --input: 100 8% 84%;
+    --ring: 168 32% 42%;
+    --radius: 0.375rem;
+  }
+
+  .dark {
+    /* Dark theme — primary surface */
+    --background: 140 14% 5%;             /* #0A0F0C near-black w/ green undertone */
+    --foreground: 80 18% 92%;             /* #E8EDE6 */
+    --card: 140 14% 7%;                   /* #0F1611 */
+    --card-foreground: 80 18% 92%;
+    --popover: 140 14% 7%;
+    --popover-foreground: 80 18% 92%;
+    --primary: 168 32% 42%;               /* #4A8C7E */
+    --primary-foreground: 140 14% 5%;
+    --secondary: 140 12% 11%;             /* #181F1A */
+    --secondary-foreground: 80 18% 92%;
+    --muted: 140 10% 13%;                 /* #1D2520 */
+    --muted-foreground: 90 6% 58%;        /* #8E948C */
+    --accent: 168 38% 52%;                /* #5FAE9B brighter copper for emphasis */
+    --accent-foreground: 140 14% 5%;
+    --warn: 28 70% 56%;                   /* #D4843B escalation amber */
+    --warn-foreground: 30 30% 8%;
+    --destructive: 4 62% 52%;             /* #C5453B */
+    --destructive-foreground: 0 0% 98%;
+    --success: 92 28% 58%;                /* #8FB773 */
+    --success-foreground: 100 30% 8%;
+    --border: 140 10% 14%;                /* #1F2620 */
+    --input: 140 10% 14%;
+    --ring: 168 38% 52%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply min-h-screen bg-background text-foreground antialiased;
+    font-feature-settings: "ss01", "cv11", "cv02", "cv09", "calt";
+  }
+
+  /* Tabular numerals across data-dense surfaces */
+  table,
+  [data-numeric],
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Eyebrow / HUD label — small caps, wide tracking, mono */
+  .hud-label {
+    @apply font-mono text-[0.625rem] uppercase tracking-[0.18em] text-muted-foreground;
+  }
+
+  .hud-num {
+    @apply font-mono tabular-nums;
+  }
+
+  /* Faint dotted/grid backdrop reminiscent of HUD overlays */
+  .hud-grid {
+    background-image:
+      linear-gradient(to right, hsl(var(--border) / 0.5) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border) / 0.5) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  .hud-dots {
+    background-image: radial-gradient(hsl(var(--border) / 0.7) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  /* Corner brackets — apply on a relatively-positioned container */
+  .hud-brackets::before,
+  .hud-brackets::after {
+    content: "";
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-color: hsl(var(--primary));
+    border-style: solid;
+    pointer-events: none;
+  }
+  .hud-brackets::before {
+    top: -1px;
+    left: -1px;
+    border-width: 1px 0 0 1px;
+  }
+  .hud-brackets::after {
+    bottom: -1px;
+    right: -1px;
+    border-width: 0 1px 1px 0;
+  }
+
+  /* Subtle scanline overlay */
+  .hud-scanline {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 3px,
+      hsl(var(--foreground) / 0.025) 3px,
+      hsl(var(--foreground) / 0.025) 4px
+    );
+  }
+
+  .audit-flash-allow {
+    animation: audit-flash-allow 1.4s ease-out;
+  }
+
+  .audit-flash-deny {
+    animation: audit-flash-deny 1.4s ease-out;
+  }
+
+  .audit-flash-escalate {
+    animation: audit-flash-escalate 1.4s ease-out;
+  }
+
+  /* Slow pulsing dot for "live" indicators */
+  .hud-pulse {
+    animation: hud-pulse 2s ease-in-out infinite;
+  }
+}
+
+@keyframes audit-flash-allow {
+  0% {
+    background-color: hsl(var(--success) / 0.28);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes audit-flash-deny {
+  0% {
+    background-color: hsl(var(--destructive) / 0.32);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes audit-flash-escalate {
+  0% {
+    background-color: hsl(var(--warn) / 0.30);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes hud-pulse {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.55);
+  }
+  50% {
+    opacity: 0.6;
+    box-shadow: 0 0 0 6px hsl(var(--primary) / 0);
+  }
+}

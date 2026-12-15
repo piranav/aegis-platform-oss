@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Create .env from env.example with fresh random secrets for every <generated> value.
+# Refuses to overwrite an existing .env (its secrets decrypt stored data).
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+if [[ -e .env ]]; then
+	echo ".env already exists; edit it directly." >&2
+	exit 1
+fi
+
+umask 077
+cp env.example .env
+while grep -q '^[A-Z_]*=<generated>$' .env; do
+	line="$(grep -n -m1 '^[A-Z_]*=<generated>$' .env | cut -d: -f1)"
+	key="$(sed -n "${line}p" .env | cut -d= -f1)"
+	case "$key" in
+	# Fernet key: 32 random bytes, URL-safe base64.
+	AEGIS_SECRET_ENCRYPTION_KEY) value="$(openssl rand -base64 32 | tr '+/' '-_')" ;;
+	*) value="$(openssl rand -hex 24)" ;;
+	esac
+	sed "${line}s|<generated>|$value|" .env >.env.tmp && mv .env.tmp .env
+done
+echo "Created $PWD/.env. Fill in domains, Supabase URLs, email, and Grafana values, then run CI."

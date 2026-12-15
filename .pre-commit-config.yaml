@@ -1,0 +1,33 @@
+# See https://pre-commit.com
+default_language_version:
+  python: python3.11
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: mixed-line-ending
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.10
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # Uses whatever `python` is on PATH (often the repo .venv). Install test deps first:
+  #   pip install -e ".[dev]"
+  - repo: local
+    hooks:
+      - id: pytest
+        name: pytest (requires pip install -e ".[dev]")
+        language: system
+        entry: python -m pytest
+        args: [tests/, -q]
+        pass_filenames: false
+        always_run: true

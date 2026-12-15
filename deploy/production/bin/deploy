@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Roll out an image tag that is already loaded on this host (CI streams images over SSH).
+#   bin/deploy <image-tag>
+# Backs up the database, migrates, starts the stack, waits for health checks, and rolls back
+# to the previous tag if the new one doesn't come up healthy. Schema changes are not rolled
+# back; restore from backups/ if a migration itself was wrong.
+set -euo pipefail
+umask 077
+
+cd "$(dirname "$0")/.."
+TAG="${1:?usage: bin/deploy <image-tag>}"
+[[ $TAG =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "Invalid image tag: $TAG" >&2; exit 1; }
+ENV_FILE=.env
+[[ -f $ENV_FILE ]] || { echo "Missing $PWD/.env; run bin/init-env first." >&2; exit 1; }
+
+for image in "aegis-api:$TAG" "aegis-dashboard:$TAG" "aegis-fuseki:$TAG" "aegis-caddy:$TAG"; do
+	docker image inspect "$image" >/dev/null 2>&1 || { echo "Image $image is not loaded." >&2; exit 1; }
+done
+
+PREVIOUS="$(sed -n 's/^IMAGE_TAG=//p' "$ENV_FILE")"
+set_tag() {
+	{ grep -v '^IMAGE_TAG=' "$ENV_FILE" || true; echo "IMAGE_TAG=$1"; } >"$ENV_FILE.tmp"
+	chmod 600 "$ENV_FILE.tmp"
+	mv "$ENV_FILE.tmp" "$ENV_FILE"
+}
+compose() { docker compose --env-file "$ENV_FILE" "$@"; }
+
+echo "==> Deploying $TAG (previous: ${PREVIOUS:-none})"
+set_tag "$TAG"
+
+if [[ -n $PREVIOUS ]]; then
+	echo "==> Backing up before migrating"
+	bin/backup db
+fi
+
+echo "==> Migrating"
+if ! compose run --rm migrate; then
+	echo "Migration failed; keeping ${PREVIOUS:-nothing} running." >&2
+	[[ -n $PREVIOUS ]] && set_tag "$PREVIOUS"
+	exit 1
+fi
+
+echo "==> Starting"
+if compose up -d --remove-orphans --wait --wait-timeout 180; then
+	echo "==> $TAG is healthy"
+else
+	echo "==> $TAG failed health checks" >&2
+	compose ps >&2
+	compose logs --tail 80 api dashboard >&2 || true
+	if [[ -n $PREVIOUS ]]; then
+		echo "==> Rolling back to $PREVIOUS" >&2
+		set_tag "$PREVIOUS"
+		compose up -d --remove-orphans --wait --wait-timeout 180
+	fi
+	exit 1
+fi
+
+# Keep the current and two previous releases for quick rollback.
+for repo in aegis-api aegis-dashboard aegis-fuseki aegis-caddy; do
+	docker image ls "$repo" --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' |
+		sort -r | tail -n +4 | cut -f2 | xargs -r docker image rm >/dev/null 2>&1 || true
+done

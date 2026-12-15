@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""One-command local deployment; application dependencies run in Docker."""
+
+from scripts.local_deploy import main
+
+if __name__ == "__main__":
+    main()

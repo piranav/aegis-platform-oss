@@ -1,0 +1,81 @@
+@prefix aegis:  <http://aegis.dev/ontology#> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+
+# ─── All actions must identify the performing agent ───────────────────
+aegis:ActionBaseShape a sh:NodeShape ;
+    sh:targetClass aegis:Action ;
+    sh:name "Action base governance" ;
+    sh:property [
+        sh:path aegis:performedBy ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:message "Every action must identify the performing agent." ;
+        sh:severity sh:Violation ;
+    ] ;
+    sh:property [
+        sh:path aegis:timestamp ;
+        sh:minCount 1 ;
+        sh:datatype xsd:dateTime ;
+        sh:message "Every action must have a timestamp." ;
+        sh:severity sh:Violation ;
+    ] .
+
+# ─── Destructive actions require human approval ──────────────────────
+aegis:HighRiskActionShape a sh:NodeShape ;
+    sh:targetClass aegis:DestructiveAction ;
+    sh:name "High-risk action governance" ;
+    sh:description "Destructive actions require human approval." ;
+    sh:property [
+        sh:path aegis:requiresHumanApproval ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "Destructive actions require human approval (aegis:requiresHumanApproval must be true)." ;
+        sh:severity sh:Violation ;
+    ] .
+
+# ─── Financial actions: amount ceiling ────────────────────────────────
+aegis:FinancialActionShape a sh:NodeShape ;
+    sh:targetClass aegis:FinancialAction ;
+    sh:name "Financial action governance" ;
+    sh:description "Financial actions above threshold require escalation." ;
+    sh:property [
+        sh:path aegis:involvesAmount ;
+        sh:maxExclusive 50000 ;
+        sh:message "Financial actions exceeding $50,000 require human approval." ;
+        sh:severity sh:Violation ;
+    ] .
+
+# ─── PII access requires authenticated user ──────────────────────────
+aegis:PIIAccessShape a sh:NodeShape ;
+    sh:targetClass aegis:PIIAccess ;
+    sh:name "PII access governance" ;
+    sh:description "PII access requires authenticated user context." ;
+    sh:property [
+        sh:path aegis:hasUserContext ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "PII access requires authenticated user context." ;
+        sh:severity sh:Violation ;
+    ] .
+
+# ─── PHI access: stricter controls ───────────────────────────────────
+aegis:PHIAccessShape a sh:NodeShape ;
+    sh:targetClass aegis:PHIAccess ;
+    sh:name "PHI access governance" ;
+    sh:description "PHI access requires both user context and approval." ;
+    sh:property [
+        sh:path aegis:hasUserContext ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "PHI access requires authenticated user context." ;
+        sh:severity sh:Violation ;
+    ] ;
+    sh:property [
+        sh:path aegis:requiresHumanApproval ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "PHI access requires explicit human approval." ;
+        sh:severity sh:Violation ;
+    ] .

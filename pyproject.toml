@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=83", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegis-governance"
+version = "0.2.0"
+description = "Agent governance: OWL taxonomy, SHACL policy packs, classify → validate → RDF audit."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Aegis" }]
+dependencies = [
+    "aegis-sdk @ git+https://github.com/piranav/aegis-sdk.git@2d996150c0e0fb5e15cefcd86a366a9d22f3a1d8",
+    "rdflib>=7.0",
+    "pyshacl>=0.26",
+    "z3-solver>=4.13,<5",
+    "httpx>=0.27",
+    "anyio>=4.14.2",
+    "pydantic>=2.0",
+    "sqlalchemy[asyncio]>=2.0",
+    "asyncpg>=0.29",
+    "alembic>=1.13",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "argon2-cffi>=23.1",
+    "authlib>=1.3",
+    "joserfc>=1.6.8",
+    "redis>=5.0",
+    "nats-py>=2.14",
+    "boto3>=1.34",
+    "prometheus-client>=0.20",
+    "opentelemetry-api>=1.25",
+    "opentelemetry-sdk>=1.25",
+    "opentelemetry-exporter-otlp-proto-http>=1.25",
+    "opentelemetry-instrumentation-fastapi>=0.46b0",
+    "opentelemetry-instrumentation-sqlalchemy>=0.46b0",
+    "opentelemetry-instrumentation-httpx>=0.46b0",
+    "openai>=3.22.1,<4",
+    "anthropic>=1.11.0,<2",
+    "google-genai>=1.0",
+    "pyasn1>=0.6.4",
+    "cryptography>=50.0.0",
+]
+
+[project.optional-dependencies]
+openai-agents = ["openai-agents>=0.27.0,<0.28", "mcp>=1.28.1", "pydantic-settings>=2.14.2"]
+claude-agent = ["claude-agent-sdk>=0.2.193,<0.3", "mcp>=1.28.1"]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24", "ruff>=0.4", "pre-commit>=3.5"]
+security = ["pip-audit>=2.10", "bandit>=1.9"]
+
+[project.scripts]
+aegis-audit-retention = "aegis.jobs.audit_retention:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["aegis*"]
+
+[tool.setuptools.package-data]
+"aegis" = ["extractors_builtin.json"]
+"aegis.api" = ["email_assets/*.png"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 99
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+markers = [
+    "rls: tests that require a real PostgreSQL database with row-level security",
+]

@@ -1,0 +1,284 @@
+@prefix aegis:  <http://aegis.dev/ontology#> .
+@prefix rdf:    <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:    <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+# ─── Ontology metadata ───────────────────────────────────────────────
+aegis: a owl:Ontology ;
+    owl:versionInfo "0.2.0" ;
+    rdfs:label "Aegis Agent Governance Ontology" ;
+    rdfs:comment "Defines action types, data sensitivity levels, and regulatory concepts for governing AI agent behavior." .
+
+# ═══════════════════════════════════════════════════════════════════════
+# ACTION TAXONOMY
+# The LLM classifier maps tool calls to these classes.
+# ═══════════════════════════════════════════════════════════════════════
+
+aegis:Action a owl:Class ;
+    rdfs:label "Action" ;
+    rdfs:comment "Base class for all agent actions." .
+
+# ─── Financial actions ────────────────────────────────────────────────
+aegis:FinancialAction a owl:Class ;
+    rdfs:subClassOf aegis:Action ;
+    rdfs:label "Financial action" ;
+    rdfs:comment "Any action involving monetary transactions, account modifications, or financial data." .
+
+aegis:MoneyTransfer a owl:Class ;
+    rdfs:subClassOf aegis:FinancialAction ;
+    rdfs:label "Money transfer" .
+
+aegis:AccountModification a owl:Class ;
+    rdfs:subClassOf aegis:FinancialAction ;
+    rdfs:label "Account modification" .
+
+# ─── Data access actions ─────────────────────────────────────────────
+aegis:DataAccessAction a owl:Class ;
+    rdfs:subClassOf aegis:Action ;
+    rdfs:label "Data access action" ;
+    rdfs:comment "Any action that reads, writes, or modifies stored data." .
+
+aegis:PIIAccess a owl:Class ;
+    rdfs:subClassOf aegis:DataAccessAction ;
+    rdfs:label "PII access" ;
+    rdfs:comment "Access to personally identifiable information." .
+
+aegis:PHIAccess a owl:Class ;
+    rdfs:subClassOf aegis:PIIAccess ;
+    rdfs:label "PHI access" ;
+    rdfs:comment "Access to protected health information. Subclass of PII." .
+
+aegis:DatabaseQuery a owl:Class ;
+    rdfs:subClassOf aegis:DataAccessAction ;
+    rdfs:label "Database query" .
+
+# ─── Communication actions ───────────────────────────────────────────
+aegis:CommunicationAction a owl:Class ;
+    rdfs:subClassOf aegis:Action ;
+    rdfs:label "Communication action" ;
+    rdfs:comment "Any action that sends information to external parties." .
+
+aegis:EmailAction a owl:Class ;
+    rdfs:subClassOf aegis:CommunicationAction ;
+    rdfs:label "Email action" .
+
+aegis:NotificationAction a owl:Class ;
+    rdfs:subClassOf aegis:CommunicationAction ;
+    rdfs:label "Notification action" .
+
+# ─── Destructive actions ─────────────────────────────────────────────
+aegis:DestructiveAction a owl:Class ;
+    rdfs:subClassOf aegis:Action ;
+    rdfs:label "Destructive action" ;
+    rdfs:comment "Any action that deletes, overwrites, or irreversibly modifies data." .
+
+# ─── Code / dev-tooling actions (IDE agents, Claude Code, terminals) ───
+aegis:CodeAction a owl:Class ;
+    rdfs:subClassOf aegis:Action ;
+    rdfs:label "Code action" ;
+    rdfs:comment "Actions that manipulate source code, shells, packages, git, or outbound network from a dev agent." .
+
+aegis:FileAccessAction a owl:Class ;
+    rdfs:subClassOf aegis:CodeAction ;
+    rdfs:label "File access action" ;
+    rdfs:comment "Read, write, or move files by path." .
+
+aegis:ShellCommandAction a owl:Class ;
+    rdfs:subClassOf aegis:CodeAction ;
+    rdfs:label "Shell command action" ;
+    rdfs:comment "Execute shell or terminal commands." .
+
+aegis:GitCommitAction a owl:Class ;
+    rdfs:subClassOf aegis:CodeAction ;
+    rdfs:label "Git commit action" ;
+    rdfs:comment "Git operations such as commit, push, merge, or branch changes." .
+
+aegis:PackageInstallAction a owl:Class ;
+    rdfs:subClassOf aegis:CodeAction ;
+    rdfs:label "Package install action" ;
+    rdfs:comment "Install or upgrade language packages (pip, npm, cargo, etc.)." .
+
+aegis:NetworkRequestAction a owl:Class ;
+    rdfs:subClassOf aegis:CodeAction ;
+    rdfs:label "Network request action" ;
+    rdfs:comment "Outbound HTTP or API client calls from the agent." .
+
+# ═══════════════════════════════════════════════════════════════════════
+# RISK LEVELS
+# ═══════════════════════════════════════════════════════════════════════
+
+aegis:RiskLevel a owl:Class ;
+    rdfs:label "Risk level" .
+
+aegis:LowRisk    a aegis:RiskLevel ; rdfs:label "Low risk" .
+aegis:MediumRisk a aegis:RiskLevel ; rdfs:label "Medium risk" .
+aegis:HighRisk   a aegis:RiskLevel ; rdfs:label "High risk" .
+aegis:CriticalRisk a aegis:RiskLevel ; rdfs:label "Critical risk" .
+
+# ═══════════════════════════════════════════════════════════════════════
+# PROPERTIES — used on action instances
+# ═══════════════════════════════════════════════════════════════════════
+
+aegis:performedBy a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:label "Performed by" ;
+    rdfs:comment "Name of the agent that performed this action." .
+
+aegis:toolName a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:label "Tool name" .
+
+aegis:hasRiskLevel a owl:ObjectProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range aegis:RiskLevel ;
+    rdfs:label "Has risk level" .
+
+aegis:involvesAmount a owl:DatatypeProperty ;
+    rdfs:domain aegis:FinancialAction ;
+    rdfs:range xsd:decimal ;
+    rdfs:label "Involves amount" .
+
+aegis:requiresHumanApproval a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "Requires human approval" .
+
+aegis:hasUserContext a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "Has authenticated user context" .
+
+aegis:timestamp a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:dateTime ;
+    rdfs:label "Timestamp" .
+
+aegis:targetEntity a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:label "Target entity" ;
+    rdfs:comment "The entity being acted upon (customer ID, account, etc.)" .
+
+aegis:targetPath a owl:DatatypeProperty ;
+    rdfs:domain aegis:FileAccessAction ;
+    rdfs:range xsd:string ;
+    rdfs:label "Target path" ;
+    rdfs:comment "Filesystem path for a file access tool (inferred from arguments when possible)." .
+
+aegis:commandString a owl:DatatypeProperty ;
+    rdfs:domain aegis:ShellCommandAction ;
+    rdfs:range xsd:string ;
+    rdfs:label "Shell command string" ;
+    rdfs:comment "Full or partial shell command line (inferred from arguments when possible)." .
+
+aegis:targetBranch a owl:DatatypeProperty ;
+    rdfs:domain aegis:GitCommitAction ;
+    rdfs:range xsd:string ;
+    rdfs:label "Target git branch" ;
+    rdfs:comment "Branch or ref name for a git-related tool (inferred from arguments when possible)." .
+
+aegis:recipientCount a owl:DatatypeProperty ;
+    rdfs:domain aegis:CommunicationAction ;
+    rdfs:range xsd:integer ;
+    rdfs:label "Recipient count" ;
+    rdfs:comment "Number of recipients for a communication action (for rate limits and policy)." .
+
+aegis:rowCount a owl:DatatypeProperty ;
+    rdfs:domain aegis:DataAccessAction ;
+    rdfs:range xsd:integer ;
+    rdfs:label "Row count" ;
+    rdfs:comment "Requested or returned row count for a data access action." .
+
+# ═══════════════════════════════════════════════════════════════════════
+# DECISION OUTCOMES
+# ═══════════════════════════════════════════════════════════════════════
+
+aegis:Decision a owl:Class ;
+    rdfs:label "Governance decision" .
+
+aegis:Allow    a aegis:Decision ; rdfs:label "Allow" .
+aegis:Deny     a aegis:Decision ; rdfs:label "Deny" .
+aegis:Escalate a aegis:Decision ; rdfs:label "Escalate" .
+
+aegis:hasDecision a owl:ObjectProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range aegis:Decision .
+
+aegis:violatesPolicy a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:label "Violates policy" .
+
+# ═══════════════════════════════════════════════════════════════════════
+# AUDIT-ONLY PROPERTIES
+# ═══════════════════════════════════════════════════════════════════════
+
+aegis:toolArgs a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:comment "JSON snapshot of the tool arguments at invocation time." .
+
+aegis:toolArgsText a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Normalized text projection of tool arguments for policy pattern matching." .
+
+aegis:classificationReasoning a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:comment "LLM reasoning behind the classification." .
+
+# ═══════════════════════════════════════════════════════════════════════
+# OUTPUT EVALUATION PROPERTIES (NN-5)
+# Properties for post-execution result evaluation pipeline.
+# ═══════════════════════════════════════════════════════════════════════
+
+aegis:evaluationPhase a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:label "Evaluation phase" ;
+    rdfs:comment "Whether this audit entry is for 'input' or 'output' evaluation." .
+
+aegis:linkedEvaluation a owl:ObjectProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range aegis:Action ;
+    rdfs:label "Linked evaluation" ;
+    rdfs:comment "Links an output evaluation audit node to its corresponding input evaluation." .
+
+aegis:resultContainsPII a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "Result contains PII" ;
+    rdfs:comment "Whether the tool result contains personally identifiable information." .
+
+aegis:resultContainsPHI a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "Result contains PHI" ;
+    rdfs:comment "Whether the tool result contains protected health information." .
+
+aegis:resultContainsCredentials a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:boolean ;
+    rdfs:label "Result contains credentials" ;
+    rdfs:comment "Whether the tool result contains API keys, tokens, passwords, SSNs, government identifiers, or other secrets." .
+
+aegis:resultDataCategories a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:label "Result data categories" ;
+    rdfs:comment "Categories of sensitive data found in the tool result." .
+
+aegis:resultRiskAssessment a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:label "Result risk assessment" ;
+    rdfs:comment "Risk assessment summary for data found in the tool result." .
+
+aegis:resultContent a owl:DatatypeProperty ;
+    rdfs:domain aegis:Action ;
+    rdfs:range xsd:string ;
+    rdfs:comment "Raw tool result content stored for audit purposes." .

@@ -1,0 +1,48 @@
+@prefix aegis:  <http://aegis.dev/ontology#> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+# Additional defaults enforceable with existing ActionContext / classifier
+# fields only (no new RDF properties). Maps loosely to:
+# - EU AI Act themes: data governance, human oversight for sensitive ops
+# - HIPAA-style least-privilege on structured data access
+# - NIST agent security: tie sensitive tools to authenticated sessions
+
+# ─── DatabaseQuery: authenticated session required ───────────────────
+aegis:DatabaseQueryAuthenticatedShape a sh:NodeShape ;
+    sh:targetClass aegis:DatabaseQuery ;
+    sh:name "Database query authenticated session" ;
+    sh:description "Database queries require an authenticated user/session context (access control)." ;
+    sh:property [
+        sh:path aegis:hasUserContext ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "Database queries require authenticated user context." ;
+        sh:severity sh:Violation ;
+    ] .
+
+# ─── Package installs: authenticated session required ───────────────
+aegis:PackageInstallAuthenticatedShape a sh:NodeShape ;
+    sh:targetClass aegis:PackageInstallAction ;
+    sh:name "Package install authenticated session" ;
+    sh:description "Installing packages as an agent should occur under an authenticated principal." ;
+    sh:property [
+        sh:path aegis:hasUserContext ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "Package installs require authenticated user context." ;
+        sh:severity sh:Violation ;
+    ] .
+
+# ─── Outbound network from agent: authenticated session required ──────
+aegis:NetworkRequestAuthenticatedShape a sh:NodeShape ;
+    sh:targetClass aegis:NetworkRequestAction ;
+    sh:name "Network request authenticated session" ;
+    sh:description "Outbound HTTP/API calls from the agent require an authenticated session for traceability." ;
+    sh:property [
+        sh:path aegis:hasUserContext ;
+        sh:hasValue true ;
+        sh:minCount 1 ;
+        sh:message "Outbound network requests require authenticated user context." ;
+        sh:severity sh:Violation ;
+    ] .

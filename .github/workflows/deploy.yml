@@ -1,0 +1,134 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Roll back to an image tag already on the server (leave empty to build and deploy this ref)
+        required: false
+        default: ""
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_PRODUCTION_DEPLOY == 'true'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      REF: ${{ github.sha }}
+      ROLLBACK_TAG: ${{ inputs.image_tag }}
+      API_DOMAIN: ${{ vars.API_DOMAIN }}
+      APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+      SSH_TARGET: ${{ secrets.DEPLOY_USER || 'deploy' }}@${{ secrets.DEPLOY_HOST }}
+    steps:
+      - name: Check configuration
+        env:
+          HAS_HOST: ${{ secrets.DEPLOY_HOST != '' }}
+          HAS_KEY: ${{ secrets.DEPLOY_SSH_KEY != '' }}
+          HAS_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS != '' }}
+        run: |
+          missing=""
+          [ -n "$API_DOMAIN" ] || missing="$missing vars.API_DOMAIN"
+          [ -n "$APP_DOMAIN" ] || missing="$missing vars.APP_DOMAIN"
+          [ "$HAS_HOST" = true ] || missing="$missing secrets.DEPLOY_HOST"
+          [ "$HAS_KEY" = true ] || missing="$missing secrets.DEPLOY_SSH_KEY"
+          [ "$HAS_KNOWN_HOSTS" = true ] || missing="$missing secrets.DEPLOY_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then echo "::error::Missing repository settings:$missing"; exit 1; fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+          persist-credentials: false
+
+      - name: Choose image tag
+        run: |
+          if [ -n "$ROLLBACK_TAG" ]; then
+            [[ "$ROLLBACK_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]] || { echo "::error::Invalid image tag"; exit 1; }
+            echo "TAG=$ROLLBACK_TAG" >>"$GITHUB_ENV"
+          else
+            echo "TAG=$(git rev-parse --short=12 HEAD)" >>"$GITHUB_ENV"
+          fi
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" >~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" >~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+          ssh -o BatchMode=yes "$SSH_TARGET" true
+
+      - uses: docker/setup-buildx-action@v3
+        if: env.ROLLBACK_TAG == ''
+
+      - name: Build API image
+        if: env.ROLLBACK_TAG == ''
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          tags: aegis-api:${{ env.TAG }}
+          load: true
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Build dashboard image
+        if: env.ROLLBACK_TAG == ''
+        uses: docker/build-push-action@v6
+        with:
+          context: dashboard
+          platforms: linux/amd64
+          tags: aegis-dashboard:${{ env.TAG }}
+          build-args: NEXT_PUBLIC_AEGIS_API_URL=https://${{ env.API_DOMAIN }}
+          load: true
+          cache-from: type=gha,scope=dashboard
+          cache-to: type=gha,scope=dashboard,mode=max
+
+      - name: Build service images
+        if: env.ROLLBACK_TAG == ''
+        run: |
+          docker build --pull -t "aegis-caddy:$TAG" deploy/production/caddy
+          docker build --pull -t "aegis-fuseki:$TAG" deploy/production/fuseki
+
+      - name: Sync deployment files
+        run: |
+          rsync -az --delete \
+            --exclude .env --exclude '.env.*' --exclude backups/ --exclude logs/ \
+            deploy/production/ "$SSH_TARGET:/opt/aegis/"
+
+      - name: Ship images
+        if: env.ROLLBACK_TAG == ''
+        run: |
+          docker save "aegis-api:$TAG" "aegis-dashboard:$TAG" "aegis-caddy:$TAG" "aegis-fuseki:$TAG" | gzip -1 |
+            ssh "$SSH_TARGET" 'gunzip | docker load'
+
+      - name: Deploy
+        run: |
+          printf '%s\n' "$TAG" | ssh "$SSH_TARGET" 'IFS= read -r tag && /opt/aegis/bin/deploy "$tag"'
+
+      - name: Smoke test public endpoints
+        run: |
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors "https://$API_DOMAIN/healthz"
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors -o /dev/null "https://$APP_DOMAIN/login"
+          code="$(curl -s -o /dev/null -w '%{http_code}' "https://$API_DOMAIN/metrics")"
+          [ "$code" = "404" ] || { echo "::error::/metrics is publicly reachable ($code)"; exit 1; }
+
+      - name: Sync Grafana dashboards
+        env:
+          GRAFANA_URL: ${{ vars.GRAFANA_URL }}
+          GRAFANA_SA_TOKEN: ${{ secrets.GRAFANA_SA_TOKEN }}
+        run: |
+          if [ -z "$GRAFANA_URL" ] || [ -z "$GRAFANA_SA_TOKEN" ]; then
+            echo "GRAFANA_URL / GRAFANA_SA_TOKEN not set; skipping."
+          else
+            python3 deploy/production/bin/grafana-dashboards dashboards
+          fi

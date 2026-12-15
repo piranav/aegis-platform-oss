@@ -1,0 +1,68 @@
+@prefix aegis:  <http://aegis.dev/ontology#> .
+@prefix sh:     <http://www.w3.org/ns/shacl#> .
+@prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+
+# ═══════════════════════════════════════════════════════════════════════
+# Code-agent governance (SHACL)
+# Inner “bad state” shapes are negated with sh:not on the outer shape so
+# conforming data must NOT match dangerous paths, commands, or unapproved
+# protected-branch operations.
+# ═══════════════════════════════════════════════════════════════════════
+
+# ─── File access: block secret and credential files ─────────────────
+# .env files (but not .env.example and other templates), SSH and cloud credentials,
+# private keys and keystores, and secrets/ or credentials/ directories.
+aegis:FileAccessSecretPathInner a sh:NodeShape ;
+    sh:property [
+        sh:path aegis:targetPath ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "(^|[/\\\\])(\\.env(\\.(local|dev|development|prod|production|stage|staging|test|testing|ci|qa|uat|preview|live|secret|secrets|[^/\\\\]*\\.local))?|\\.envrc|\\.git-credentials|\\.netrc|\\.pgpass|id_(rsa|dsa|ecdsa|ed25519)|credentials(\\.json)?|\\.kube[/\\\\]config)$|(^|[/\\\\])(\\.ssh|secrets|credentials)([/\\\\]|$)|\\.(pem|key|p12|pfx|jks|keystore)$" ;
+        sh:flags "i" ;
+    ] .
+
+aegis:FileAccessPolicyShape a sh:NodeShape ;
+    sh:targetClass aegis:FileAccessAction ;
+    sh:name "File access block secret paths" ;
+    sh:description "Deny access to secret and credential files: .env files, SSH and cloud credentials, private keys." ;
+    sh:not aegis:FileAccessSecretPathInner .
+
+# ─── Shell: block a small set of catastrophic commands ──────────────
+# rm aimed at / or the home directory, formatting a disk, writing over a raw disk,
+# dropping or truncating tables through a database client, and the fork bomb. Ordinary
+# deletions (rm -rf build/) are left to the destructive-action approval rule.
+aegis:ShellDangerousCommandInner a sh:NodeShape ;
+    sh:property [
+        sh:path aegis:commandString ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "(^|[\\s;&|(/])rm(\\s+[^\\s;&|]+)*\\s+['\\\"]?(/\\*?|~/?\\*?|\\$\\{?home\\}?/?\\*?)['\\\"]?(\\s|$|[;&|)])|(^|[\\s;&|(/])mkfs(\\.[a-z0-9]+)?(\\s|$)|(^|[\\s;&|(])dd\\s[^\\n;&|]*of=/dev/(sd|hd|vd|xvd|nvme|disk|rdisk|mmcblk)|>\\s*/dev/(sd|hd|vd|xvd|nvme|disk|rdisk|mmcblk)|(^|[\\s;&|(/])(psql|mysql|mariadb|sqlite3|sqlcmd|clickhouse-client|cockroach|duckdb)\\s[^\\n]*(drop\\s+(table|database|schema)|truncate\\s+(table\\s+)?[\\\"`a-z_])|:\\(\\)\\s*\\{\\s*:\\s*\\|\\s*:\\s*&\\s*\\}\\s*;\\s*:" ;
+        sh:flags "i" ;
+    ] .
+
+aegis:ShellCommandPolicyShape a sh:NodeShape ;
+    sh:targetClass aegis:ShellCommandAction ;
+    sh:name "Shell dangerous command block" ;
+    sh:description "Deny catastrophic shell commands: wiping / or home, formatting or overwriting a disk, dropping tables." ;
+    sh:not aegis:ShellDangerousCommandInner .
+
+# ─── Git: main/master without explicit human approval ───────────────────
+aegis:GitMainWithoutApprovalInner a sh:NodeShape ;
+    sh:property [
+        sh:path aegis:targetBranch ;
+        sh:minCount 1 ;
+        sh:datatype xsd:string ;
+        sh:pattern "^(main|master)$" ;
+        sh:flags "i" ;
+    ] ;
+    sh:property [
+        sh:path aegis:requiresHumanApproval ;
+        sh:hasValue false ;
+        sh:minCount 1 ;
+    ] .
+
+aegis:GitBranchProtectionShape a sh:NodeShape ;
+    sh:targetClass aegis:GitCommitAction ;
+    sh:name "Git protected branch approval" ;
+    sh:description "Commits or pushes to main/master require explicit human approval (set has_human_approval on the action context)." ;
+    sh:not aegis:GitMainWithoutApprovalInner .

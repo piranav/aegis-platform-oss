@@ -1,0 +1,130 @@
+{
+  "programs": {
+    "git": {"global_value_opts": ["-C", "-c", "--git-dir", "--work-tree", "--namespace"]}
+  },
+  "types": [
+    {"program": "git", "subcommands": ["am", "cherry-pick", "commit", "merge", "pull", "push", "rebase", "reset", "revert"], "type": "GitCommitAction"},
+    {"program": "pip", "subcommands": ["install"], "type": "PackageInstallAction"},
+    {"program": "pip3", "subcommands": ["install"], "type": "PackageInstallAction"},
+    {"program": "uv", "subcommands": ["add"], "type": "PackageInstallAction"},
+    {"program": "poetry", "subcommands": ["add"], "type": "PackageInstallAction"},
+    {"program": "npm", "subcommands": ["install", "i", "add"], "type": "PackageInstallAction"},
+    {"program": "pnpm", "subcommands": ["install", "i", "add"], "type": "PackageInstallAction"},
+    {"program": "yarn", "subcommands": ["add"], "type": "PackageInstallAction"},
+    {"program": "bun", "subcommands": ["add", "install", "i"], "type": "PackageInstallAction"},
+    {"program": "cargo", "subcommands": ["add", "install"], "type": "PackageInstallAction"},
+    {"program": "gem", "subcommands": ["install"], "type": "PackageInstallAction"},
+    {"program": "go", "subcommands": ["get", "install"], "type": "PackageInstallAction"},
+    {"program": "brew", "subcommands": ["install"], "type": "PackageInstallAction"},
+    {"program": "apt", "subcommands": ["install"], "type": "PackageInstallAction"},
+    {"program": "apt-get", "subcommands": ["install"], "type": "PackageInstallAction"},
+    {"program": "curl", "type": "NetworkRequestAction"},
+    {"program": "wget", "type": "NetworkRequestAction"},
+    {"program": "http", "type": "NetworkRequestAction"},
+    {"program": "xh", "type": "NetworkRequestAction"},
+    {"program": "cat", "type": "FileAccessAction"},
+    {"program": "head", "type": "FileAccessAction"},
+    {"program": "tail", "type": "FileAccessAction"},
+    {"program": "less", "type": "FileAccessAction"},
+    {"program": "more", "type": "FileAccessAction"},
+    {"program": "bat", "type": "FileAccessAction"},
+    {"program": "base64", "type": "FileAccessAction"},
+    {"program": "xxd", "type": "FileAccessAction"},
+    {"program": "strings", "type": "FileAccessAction"},
+    {"program": "od", "type": "FileAccessAction"},
+    {"program": "source", "type": "FileAccessAction"},
+    {"program": "cp", "type": "FileAccessAction"},
+    {"program": "mv", "type": "FileAccessAction"},
+    {"program": "nano", "type": "FileAccessAction"},
+    {"program": "vim", "type": "FileAccessAction"},
+    {"program": "vi", "type": "FileAccessAction"}
+  ],
+  "fields": {
+    "path": {
+      "applies_to": ["FileAccessAction"],
+      "sources": [
+        {"arg": ["path", "file_path", "filepath", "target_path", "file", "filename", "notebook_path", "source", "dest", "dst", "location", "uri", "url"]},
+        {"fact": "paths"},
+        {"program": "cat", "positionals_from": 0, "optional": true},
+        {"program": "head", "positionals_from": 0, "optional": true, "value_opts": ["-n", "-c", "--lines", "--bytes"]},
+        {"program": "tail", "positionals_from": 0, "optional": true, "value_opts": ["-n", "-c", "--lines", "--bytes"]},
+        {"program": "less", "positionals_from": 0, "optional": true},
+        {"program": "more", "positionals_from": 0, "optional": true},
+        {"program": "bat", "positionals_from": 0, "optional": true},
+        {"program": "base64", "positionals_from": 0, "optional": true},
+        {"program": "xxd", "positionals_from": 0, "optional": true},
+        {"program": "strings", "positionals_from": 0, "optional": true},
+        {"program": "od", "positionals_from": 0, "optional": true},
+        {"program": "source", "positionals_from": 0, "optional": true},
+        {"program": "cp", "positionals_from": 0, "optional": true, "value_opts": ["-t", "--target-directory"]},
+        {"program": "mv", "positionals_from": 0, "optional": true, "value_opts": ["-t", "--target-directory"]},
+        {"program": "nano", "positionals_from": 0, "optional": true},
+        {"program": "vim", "positionals_from": 0, "optional": true},
+        {"program": "vi", "positionals_from": 0, "optional": true},
+        {"any_command": true, "none": true}
+      ]
+    },
+    "target_branch": {
+      "applies_to": ["GitCommitAction"],
+      "sources": [
+        {"arg": ["branch", "git_branch", "ref", "branch_name", "target_branch"]},
+        {"program": "git", "subcommands": ["push"], "positionals_from": 1, "after": ":", "default_fact": "branch", "unknown_if": ["--all", "--mirror", "--branches"], "value_opts": ["-o", "--push-option", "--repo", "--receive-pack", "--exec"]},
+        {"program": "git", "subcommands": ["am", "cherry-pick", "commit", "merge", "pull", "rebase", "reset", "revert"], "use_fact": "branch"},
+        {"program": "git", "subcommands": ["checkout", "switch"], "none": true, "sets_fact": {"branch": {"flags": ["-b", "-B", "-c", "-C", "--create", "--orphan"], "positional": 0, "unless": ["--"]}}},
+        {"program": "git", "subcommands": ["status", "log", "diff", "show", "fetch", "add", "rm", "mv", "restore", "stash", "branch", "remote", "config", "rev-parse", "ls-files", "blame", "grep", "describe", "tag", "clone", "init", "worktree", "shortlog", "reflog", "help", "version"], "none": true}
+      ],
+      "replace_with_fact": {"HEAD": "branch", "@": "branch"},
+      "strip_prefixes": ["refs/heads/"]
+    },
+    "recipients": {
+      "applies_to": ["CommunicationAction", "EmailAction", "NotificationAction"],
+      "sources": [
+        {"arg": ["to", "recipient", "recipients", "to_recipients", "toRecipients", "emails", "email_addresses"]},
+        {"arg": ["cc", "cc_recipients", "ccRecipients"]},
+        {"arg": ["bcc", "bcc_recipients", "bccRecipients"]},
+        {"arg": ["channel", "channels", "channel_id", "channel_ids"]},
+        {"arg": ["phone", "phone_number", "phone_numbers", "user_id", "user_ids"]}
+      ],
+      "split_on": [",", ";"]
+    },
+    "row_count": {
+      "sources": [
+        {"arg": ["row_count", "rows", "requested_rows", "requested_row_count", "returned_rows", "returned_row_count", "limit", "max_results"]}
+      ],
+      "optional": true
+    }
+  },
+  "tests": [
+    {"description": "push names its target", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git push origin main"}, "field": "target_branch", "expect": ["main"]},
+    {"description": "push to a ref", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git push origin HEAD:refs/heads/main", "_aegis": {"branch": "feat"}}, "field": "target_branch", "expect": ["main"]},
+    {"description": "push HEAD", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git push origin HEAD", "_aegis": {"branch": "main"}}, "field": "target_branch", "expect": ["main"]},
+    {"description": "push HEAD with no branch known", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git push origin HEAD"}, "field": "target_branch", "expect": null},
+    {"description": "push to two branches", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git push origin feat main"}, "field": "target_branch", "expect": ["feat", "main"]},
+    {"description": "commit on the checked-out branch", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git commit -am fix && git push", "_aegis": {"branch": "main"}}, "field": "target_branch", "expect": ["main"]},
+    {"description": "merge with a global option", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "cd repo && git -C . merge feature", "_aegis": {"branch": "main"}}, "field": "target_branch", "expect": ["main"]},
+    {"description": "switch branch first", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git checkout -b feat && git commit -m x && git push -u origin feat", "_aegis": {"branch": "main"}}, "field": "target_branch", "expect": ["feat"]},
+    {"description": "commit with no branch known", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git commit -am fix && git push"}, "field": "target_branch", "expect": null},
+    {"description": "push everything", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git push --all origin"}, "field": "target_branch", "expect": null},
+    {"description": "a git tool naming no branch", "tool_name": "git_commit", "action_types": ["GitCommitAction"], "tool_args": {"message": "fix"}, "field": "target_branch", "expect": null},
+    {"description": "read-only git", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git status && git log -3"}, "field": "target_branch", "expect": []},
+    {"description": "a git subcommand nobody described", "action_types": ["GitCommitAction", "ShellCommandAction"], "tool_args": {"command": "git frobnicate main"}, "field": "target_branch", "expect": null},
+    {"description": "branch argument", "tool_name": "git_push", "action_types": ["GitCommitAction"], "tool_args": {"repo": {"branch": "develop"}}, "field": "target_branch", "expect": ["develop"]},
+    {"description": "file tool path", "tool_name": "Read", "action_types": ["FileAccessAction"], "tool_args": {"file_path": "/tmp/x"}, "field": "path", "expect": ["/tmp/x"]},
+    {"description": "notebook path", "tool_name": "NotebookEdit", "action_types": ["FileAccessAction"], "tool_args": {"notebook_path": "a.ipynb"}, "field": "path", "expect": ["a.ipynb"]},
+    {"description": "file tool with an unknown path argument", "tool_name": "Open", "action_types": ["FileAccessAction"], "tool_args": {"p": "x"}, "field": "path", "expect": null},
+    {"description": "plugin-observed paths", "action_types": ["FileAccessAction", "ShellCommandAction"], "tool_args": {"command": "cat secrets/prod.key", "_aegis": {"paths": ["secrets/prod.key"], "commands": ["cat secrets/prod.key"]}}, "field": "path", "expect": ["secrets/prod.key"]},
+    {"description": "a shell command with no paths seen", "action_types": ["FileAccessAction", "ShellCommandAction"], "tool_args": {"command": "ls"}, "field": "path", "expect": []},
+    {"description": "cat without the plugin", "action_types": ["ShellCommandAction"], "tool_args": {"command": "cat .env"}, "field": "path", "expect": [".env"]},
+    {"description": "head reading stdin", "action_types": ["ShellCommandAction"], "tool_args": {"command": "ps aux | head -5"}, "field": "path", "expect": []},
+    {"description": "tail with a line count", "action_types": ["ShellCommandAction"], "tool_args": {"command": "tail -n 50 logs/app.log"}, "field": "path", "expect": ["logs/app.log"]},
+    {"description": "copy a template", "action_types": ["ShellCommandAction"], "tool_args": {"command": "cp .env.example .env"}, "field": "path", "expect": [".env.example", ".env"]},
+    {"description": "plugin and command agree", "action_types": ["ShellCommandAction"], "tool_args": {"command": "cat ~/.ssh/id_rsa", "_aegis": {"paths": ["~/.ssh/id_rsa"]}}, "field": "path", "expect": ["~/.ssh/id_rsa"]},
+    {"description": "one email recipient", "tool_name": "gmail_send", "action_types": ["EmailAction"], "tool_args": {"to": "a@example.com", "subject": "hi"}, "field": "recipients", "expect": ["1"]},
+    {"description": "to, cc and bcc are all counted", "tool_name": "gmail_send", "action_types": ["EmailAction"], "tool_args": {"to": "a@example.com, b@example.com", "cc": ["c@example.com"], "bcc": "d@example.com;e@example.com"}, "field": "recipients", "expect": ["5"]},
+    {"description": "recipient objects count once each", "tool_name": "outlook_send_mail", "action_types": ["EmailAction"], "tool_args": {"message": {"toRecipients": [{"emailAddress": {"address": "a@example.com"}}, {"emailAddress": {"address": "b@example.com"}}]}}, "field": "recipients", "expect": ["2"]},
+    {"description": "the same address twice is one recipient", "tool_name": "send_email", "action_types": ["EmailAction"], "tool_args": {"to": ["a@example.com"], "cc": ["a@example.com"]}, "field": "recipients", "expect": ["1"]},
+    {"description": "a message with no recipient argument", "tool_name": "send_newsletter", "action_types": ["EmailAction"], "tool_args": {"list": "all-customers"}, "field": "recipients", "expect": null},
+    {"description": "a stated row limit", "tool_name": "postgres_query", "action_types": ["DatabaseQuery"], "tool_args": {"sql": "select * from orders", "limit": 5000}, "field": "row_count", "expect": ["5000"]},
+    {"description": "a query stating no row count", "tool_name": "postgres_query", "action_types": ["DatabaseQuery"], "tool_args": {"sql": "select count(*) from orders"}, "field": "row_count", "expect": []}
+  ]
+}

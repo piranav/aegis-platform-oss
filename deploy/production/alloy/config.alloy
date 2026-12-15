@@ -1,0 +1,58 @@
+// Grafana Alloy: ships API metrics and traces to Grafana Cloud.
+// Credentials come from the environment (see deploy/production/env.example).
+
+// ---------------------------------------------------------------- metrics
+prometheus.remote_write "grafana" {
+	endpoint {
+		url = sys.env("GRAFANA_PROM_URL")
+
+		basic_auth {
+			username = sys.env("GRAFANA_PROM_USER")
+			password = sys.env("GRAFANA_CLOUD_TOKEN")
+		}
+	}
+	external_labels = {
+		environment = "production",
+		host        = sys.env("DEPLOY_HOST"),
+	}
+}
+
+// Aegis API (/metrics is reachable only on the internal Docker network).
+prometheus.scrape "aegis_api" {
+	targets = [{
+		"__address__" = "api:8080",
+		"job"         = "aegis-api",
+	}]
+	metrics_path    = "/metrics"
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.grafana.receiver]
+}
+
+// ---------------------------------------------------------------- traces
+otelcol.receiver.otlp "default" {
+	http {
+		endpoint = "0.0.0.0:4318"
+	}
+
+	output {
+		traces = [otelcol.processor.batch.default.input]
+	}
+}
+
+otelcol.processor.batch "default" {
+	output {
+		traces = [otelcol.exporter.otlphttp.grafana.input]
+	}
+}
+
+otelcol.auth.basic "grafana" {
+	username = sys.env("GRAFANA_OTLP_USER")
+	password = sys.env("GRAFANA_CLOUD_TOKEN")
+}
+
+otelcol.exporter.otlphttp "grafana" {
+	client {
+		endpoint = sys.env("GRAFANA_OTLP_URL")
+		auth     = otelcol.auth.basic.grafana.handler
+	}
+}

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Restore from bin/backup output. Overwrites live data; the API is stopped while restoring.
+#   bin/restore db backups/postgres-<stamp>.dump
+#   bin/restore fuseki backups/fuseki-<stamp>.tar.gz
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+WHAT="${1:?usage: bin/restore db|fuseki <backup-file>}"
+FILE="${2:?usage: bin/restore db|fuseki <backup-file>}"
+[[ -f $FILE ]] || { echo "No such file: $FILE" >&2; exit 1; }
+envget() { sed -n "s/^$1=//p" .env | tail -1; }
+network="$(docker compose ps -q fuseki | xargs -r docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{end}}')"
+[[ -n $network ]] || { echo "The stack isn't running; start it with bin/deploy first." >&2; exit 1; }
+
+# Use the client matching the server's major version (dumps aren't portable downwards).
+pg_image() {
+	local major
+	major="$(docker run --rm --network "$1" -e PGURL="$2" postgres:17-alpine \
+		sh -c 'psql "$PGURL" -tAc "SHOW server_version_num"' | cut -c1-2)"
+	echo "postgres:${major:-17}-alpine"
+}
+read -r -p "This replaces live $WHAT data with $FILE. Type 'restore' to continue: " answer
+[[ $answer == restore ]] || exit 1
+
+docker compose stop api dashboard
+trap 'docker compose start api dashboard' EXIT
+
+case "$WHAT" in
+db)
+	url="$(envget MIGRATION_DATABASE_URL)"
+	url="${url/postgresql+asyncpg:/postgresql:}"
+	url="${url/ssl=require/sslmode=require}"
+	docker run --rm -i --network "$network" -e PGURL="$url" "$(pg_image "$network" "$url")" \
+		sh -c 'pg_restore --clean --if-exists --no-owner --no-privileges --schema=public --single-transaction -d "$PGURL"' \
+		<"$FILE"
+	docker compose run --rm migrate # re-applies grants and any newer migrations
+	;;
+fuseki)
+	auth="admin:$(envget FUSEKI_ADMIN_PASSWORD)"
+	work="$(mktemp -d)"
+	trap 'rm -rf "$work"; docker compose start api dashboard' EXIT
+	tar -xzf "$FILE" -C "$work"
+	for dump in "$work"/backups/*.nq.gz; do
+		ds="$(basename "$dump" | sed -E 's/_[0-9]{4}-[0-9]{2}-[0-9]{2}_.*//')"
+		curl_() { docker run --rm -i --network "$network" curlimages/curl:8.10.1 -fsS -u "$auth" "$@"; }
+		curl_ -o /dev/null -X POST "http://fuseki:3030/$ds/update" --data-urlencode 'update=DROP ALL'
+		gunzip -c "$dump" | curl_ -o /dev/null -X POST "http://fuseki:3030/$ds/data" \
+			-H 'Content-Type: application/n-quads' --data-binary @-
+		echo "restored $ds"
+	done
+	;;
+*)
+	echo "usage: bin/restore db|fuseki <backup-file>" >&2
+	exit 1
+	;;
+esac

@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Upload dashboards/*.json to Grafana Cloud, pointed at the stack's Prometheus datasource.
+
+    GRAFANA_URL=https://<stack>.grafana.net GRAFANA_SA_TOKEN=glsa_... \\
+        deploy/production/bin/grafana-dashboards [dashboards-dir]
+
+GRAFANA_SA_TOKEN is a service-account token with the Editor role (Administration → Users and
+access → Service accounts). Dashboards go into an "Aegis" folder and are overwritten in place.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+FOLDER_UID = "aegis"
+
+
+def api(method: str, path: str, body: dict | None = None):
+    url = os.environ["GRAFANA_URL"].rstrip("/") + path
+    request = urllib.request.Request(
+        url,
+        method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={
+            "authorization": f"Bearer {os.environ['GRAFANA_SA_TOKEN']}",
+            "content-type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status, json.loads(response.read() or b"null")
+    except urllib.error.HTTPError as error:
+        return error.code, json.loads(error.read() or b"null")
+
+
+def prometheus_uid() -> str:
+    status, sources = api("GET", "/api/datasources")
+    if status != 200:
+        raise SystemExit(f"Listing datasources failed ({status}): {sources}")
+    proms = [s for s in sources if s["type"] == "prometheus"]
+    # Grafana Cloud names its hosted metrics datasource grafanacloud-<stack>-prom.
+    proms.sort(key=lambda s: (not s["name"].endswith("-prom"), s["name"]))
+    if not proms:
+        raise SystemExit("No Prometheus datasource found in this Grafana stack")
+    return proms[0]["uid"]
+
+
+def retarget(node, uid: str):
+    if isinstance(node, dict):
+        if node.get("type") == "prometheus" and "uid" in node:
+            node["uid"] = uid
+        for value in node.values():
+            retarget(value, uid)
+    elif isinstance(node, list):
+        for value in node:
+            retarget(value, uid)
+
+
+def main() -> None:
+    default = Path(__file__).parents[3] / "dashboards"
+    directory = Path(sys.argv[1]) if len(sys.argv) > 1 else default
+    uid = prometheus_uid()
+    status, _ = api("GET", f"/api/folders/{FOLDER_UID}")
+    if status == 404:
+        api("POST", "/api/folders", {"uid": FOLDER_UID, "title": "Aegis"})
+    for path in sorted(directory.glob("*.json")):
+        dashboard = json.loads(path.read_text())
+        dashboard.pop("id", None)
+        retarget(dashboard, uid)
+        status, result = api(
+            "POST",
+            "/api/dashboards/db",
+            {"dashboard": dashboard, "folderUid": FOLDER_UID, "overwrite": True},
+        )
+        if status != 200:
+            raise SystemExit(f"{path.name}: {status} {result}")
+        print(f"{path.name:<24} → {os.environ['GRAFANA_URL'].rstrip('/')}{result['url']}")
+
+
+if __name__ == "__main__":
+    main()

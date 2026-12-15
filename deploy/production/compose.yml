@@ -1,0 +1,166 @@
+# Production stack for a single host. PostgreSQL is external (Supabase); everything else
+# runs here. Only Caddy publishes ports. Values come from /opt/aegis/.env (see env.example).
+#
+# Single API process: rate limits, auth cache, and the live audit stream use in-process
+# state. Before running more than one API replica, add Valkey (VALKEY_URL) and NATS (NATS_URL).
+
+name: aegis
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "5" }
+
+x-api-image: &api-image
+  image: aegis-api:${IMAGE_TAG:?IMAGE_TAG is required}
+
+x-api-env: &api-env
+  DATABASE_URL: ${DATABASE_URL:?}
+  FUSEKI_URL: http://fuseki:3030
+  FUSEKI_ADMIN_USERNAME: admin
+  FUSEKI_ADMIN_PASSWORD: ${FUSEKI_ADMIN_PASSWORD:?}
+  AEGIS_JWT_SECRET: ${AEGIS_JWT_SECRET:?}
+  AEGIS_JWT_ISSUER: https://${API_DOMAIN}
+  AEGIS_SECRET_ENCRYPTION_KEY: ${AEGIS_SECRET_ENCRYPTION_KEY:?}
+  AEGIS_CLASSIFIER_PROVIDER: ${AEGIS_CLASSIFIER_PROVIDER:-pattern}
+  AEGIS_CLASSIFIER_MODEL: ${AEGIS_CLASSIFIER_MODEL:-}
+  AEGIS_OUTPUT_SEMANTIC_CLASSIFIER: ${AEGIS_OUTPUT_SEMANTIC_CLASSIFIER:-auto}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+  TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:-}
+  AEGIS_TYPESAFE_MODEL: ${AEGIS_TYPESAFE_MODEL:-jev-1.13.0}
+  AEGIS_CLASSIFIER_FALLBACK: ${AEGIS_CLASSIFIER_FALLBACK:-openai}
+  AEGIS_CORS_ORIGINS: https://${APP_DOMAIN}
+  AEGIS_DASHBOARD_URL: https://${APP_DOMAIN}
+  AEGIS_PUBLIC_API_URL: https://${API_DOMAIN}
+  AEGIS_EMAIL_PROVIDER: ${AEGIS_EMAIL_PROVIDER:-auto}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  AEGIS_EMAIL_FROM: ${AEGIS_EMAIL_FROM:-}
+  AEGIS_EMAIL_REPLY_TO: ${AEGIS_EMAIL_REPLY_TO:-}
+  AEGIS_SMTP_HOST: ${AEGIS_SMTP_HOST:-}
+  AEGIS_SMTP_PORT: ${AEGIS_SMTP_PORT:-587}
+  AEGIS_SMTP_USERNAME: ${AEGIS_SMTP_USERNAME:-}
+  AEGIS_SMTP_PASSWORD: ${AEGIS_SMTP_PASSWORD:-}
+  AEGIS_SMTP_FROM: ${AEGIS_SMTP_FROM:-}
+  AEGIS_SMTP_USE_TLS: ${AEGIS_SMTP_USE_TLS:-true}
+  AEGIS_SIGNUP_MODE: ${AEGIS_SIGNUP_MODE:-invite}
+  AEGIS_PLATFORM_ADMIN_EMAILS: ${AEGIS_PLATFORM_ADMIN_EMAILS:?}
+  AEGIS_PLUGIN_MARKETPLACE: ${AEGIS_PLUGIN_MARKETPLACE:-piranav/aegis-sdk}
+  AEGIS_PLUGIN_MARKETPLACE_REF: ${AEGIS_PLUGIN_MARKETPLACE_REF:-}
+  AEGIS_SUBSCRIPTION_MONITOR_INTERVAL_SECONDS: ${AEGIS_SUBSCRIPTION_MONITOR_INTERVAL_SECONDS:-3600}
+  AEGIS_DIRECTORY_SYNC_INTERVAL_SECONDS: ${AEGIS_DIRECTORY_SYNC_INTERVAL_SECONDS:-0}
+  AEGIS_GOOGLE_CLIENT_ID: ${AEGIS_GOOGLE_CLIENT_ID:-}
+  AEGIS_GOOGLE_CLIENT_SECRET: ${AEGIS_GOOGLE_CLIENT_SECRET:-}
+  AEGIS_MICROSOFT_CLIENT_ID: ${AEGIS_MICROSOFT_CLIENT_ID:-}
+  AEGIS_MICROSOFT_CLIENT_SECRET: ${AEGIS_MICROSOFT_CLIENT_SECRET:-}
+  AEGIS_RATE_LIMIT_REQUESTS: ${AEGIS_RATE_LIMIT_REQUESTS:-120}
+  AEGIS_RATE_LIMIT_WINDOW_SECONDS: ${AEGIS_RATE_LIMIT_WINDOW_SECONDS:-60}
+  AEGIS_AUDIT_RETENTION_DAYS: ${AEGIS_AUDIT_RETENTION_DAYS:-30}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://alloy:4318
+  OTEL_SERVICE_NAME: aegis-api
+  OTEL_DEPLOYMENT_ENVIRONMENT: production
+
+services:
+  caddy:
+    image: aegis-caddy:${IMAGE_TAG:?}
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?}
+      API_DOMAIN: ${API_DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+      dashboard: { condition: service_healthy }
+    logging: *logging
+
+  api:
+    <<: *api-image
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      fuseki: { condition: service_healthy }
+    mem_limit: 1g
+    logging: *logging
+
+  dashboard:
+    image: aegis-dashboard:${IMAGE_TAG:?}
+    restart: unless-stopped
+    environment:
+      AEGIS_API_URL: http://api:8080
+      # Public origin accepted for state-changing requests (see dashboard/lib/same-origin.ts).
+      AEGIS_DASHBOARD_URL: https://${APP_DOMAIN:?}
+    depends_on:
+      api: { condition: service_healthy }
+    mem_limit: 512m
+    logging: *logging
+
+  fuseki:
+    image: aegis-fuseki:${IMAGE_TAG:?}
+    restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: ${FUSEKI_ADMIN_PASSWORD:?}
+      JVM_ARGS: -Xmx${FUSEKI_HEAP:-768m}
+    volumes:
+      - fuseki_data:/fuseki
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3030/\\$$/ping >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+    mem_limit: 1280m
+    logging: *logging
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    restart: unless-stopped
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    environment:
+      GRAFANA_CLOUD_TOKEN: ${GRAFANA_CLOUD_TOKEN:?}
+      GRAFANA_PROM_URL: ${GRAFANA_PROM_URL:?}
+      GRAFANA_PROM_USER: ${GRAFANA_PROM_USER:?}
+      GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:?}
+      GRAFANA_OTLP_USER: ${GRAFANA_OTLP_USER:?}
+      DEPLOY_HOST: ${DEPLOY_HOST:-aegis-prod}
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy_data:/var/lib/alloy/data
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 384m
+    logging: *logging
+
+  # One-off tasks: `docker compose run --rm migrate`, `... run --rm tools <command>`.
+  migrate:
+    <<: *api-image
+    profiles: [tools]
+    environment:
+      DATABASE_URL: ${MIGRATION_DATABASE_URL:?}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?}
+      AEGIS_APP_DB_PASSWORD: ${AEGIS_APP_DB_PASSWORD:?}
+    command:
+      - sh
+      - -c
+      - python -m scripts.prod_database prepare && alembic upgrade head && python -m scripts.prod_database grant
+
+  tools:
+    <<: *api-image
+    profiles: [tools]
+    environment:
+      <<: *api-env
+      AEGIS_MAINTENANCE_DATABASE_URL: ${MIGRATION_DATABASE_URL:?}
+
+volumes:
+  caddy_data:
+  caddy_config:
+  fuseki_data:
+  alloy_data:
