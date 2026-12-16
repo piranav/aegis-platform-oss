@@ -5,6 +5,7 @@ Aegis lets teams apply shared rules to AI agents and coding assistants. An appli
 | Goal | Start here |
 | --- | --- |
 | Run the API, policy engine and dashboard | [Local setup](#run-locally) |
+| Write, check and apply rules | [Rule DSL guide and examples](docs/RULE_DSL.md) |
 | Connect a Python application, OpenAI Agents or Claude Agent SDK | [Python SDK](https://github.com/piranav/aegis-sdk) |
 | Manage Claude Code or Codex | [Assistant setup](docs/CODING_ASSISTANT_GOVERNANCE.md) and [plugin installation](https://github.com/piranav/aegis-sdk/tree/main/plugins/aegis) |
 | Operate an instance | [Deployment](docs/PRODUCTION_DEPLOYMENT.md) and [security](SECURITY.md) |

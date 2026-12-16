@@ -31,7 +31,9 @@ export function RulePublisher() {
       if (publish) {
         await governanceRequest("constraints", "POST", { name, dsl_source: dsl, enabled: true, scope: chosenScope, unit_id: chosenScope === "team" ? teamId || teamChoices[0]?.id : null });
         await cache.invalidateQueries();
-        setStatus("Rule saved. Apply it to a team or agent before it takes effect; saving doesn't apply a new rule automatically.");
+        setStatus(chosenScope === "own"
+          ? "Rule saved. Apply it to an agent under Where they apply."
+          : "Rule saved and applied. Review assignments under Where they apply.");
       } else {
         await governanceRequest("constraints/validate", "POST", { name, dsl_source: dsl, constraint_id: null });
         setStatus("Rule checked: no conflicts detected with active rules. Check assignments and test an agent action before relying on enforcement.");
@@ -43,7 +45,11 @@ export function RulePublisher() {
     <div className="flex items-center justify-between gap-3"><div><h2 className="font-semibold">Create a rule</h2><p className="text-sm text-muted-foreground">Describe when an agent action should be blocked or reviewed.</p></div><Button onClick={() => setOpen(!open)}>{open ? "Close builder" : "Create rule"}</Button></div>
     {open && <form className="mt-5 space-y-4 border-t pt-5" onSubmit={e => { e.preventDefault(); void run(true); }}>
       <p className="text-sm text-muted-foreground">To change an existing rule, use Edit on its card below.</p>
-      <div className="grid gap-4 md:grid-cols-2"><div><Label htmlFor="rule-scope">Where does this rule live?</Label><Select id="rule-scope" value={chosenScope} onChange={e => setScope(e.target.value as typeof scope)}>{createScopes.includes("company") && <option value="company">Company-wide</option>}{(createScopes.includes("team") || createScopes.includes("company")) && teamChoices.length > 0 && <option value="team">A team</option>}{(createScopes.includes("own") || createScopes.includes("company")) && <option value="own">My agents only</option>}</Select><p className="mt-1 text-xs text-muted-foreground">This decides who can edit or delete it, and where it can be applied.</p></div>
+      <div className="grid gap-4 md:grid-cols-2"><div><Label htmlFor="rule-scope">Where does this rule live?</Label><Select id="rule-scope" value={chosenScope} onChange={e => setScope(e.target.value as typeof scope)}>{createScopes.includes("company") && <option value="company">Company-wide</option>}{(createScopes.includes("team") || createScopes.includes("company")) && teamChoices.length > 0 && <option value="team">A team</option>}{(createScopes.includes("own") || createScopes.includes("company")) && <option value="own">My agents only</option>}</Select><p className="mt-1 text-xs text-muted-foreground">{chosenScope === "own"
+        ? "After saving, apply this rule to one of your agents."
+        : chosenScope === "team"
+          ? "Saving applies this rule to the selected team and its subteams immediately."
+          : "Saving applies this rule to the entire organization immediately."}</p></div>
         {chosenScope === "team" && <div><Label htmlFor="rule-team">Team</Label><Select id="rule-team" value={teamId || teamChoices[0]?.id || ""} onChange={e => setTeamId(e.target.value)}>{teamChoices.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</Select></div>}</div>
       <div><Label htmlFor="rule-name">Rule name</Label><Input id="rule-name" placeholder="Prevent inventory deletion" value={name} onChange={e => setName(e.target.value)} required maxLength={120} /></div>
       {!advanced && <div className="grid gap-4 md:grid-cols-2"><div><Label htmlFor="rule-tool">When an agent calls this tool</Label><Input id="rule-tool" placeholder="delete_inventory" value={tool} onChange={e => setTool(e.target.value)} required /><p className="mt-1 text-xs text-muted-foreground">Use the exact tool name from your integration.</p></div><div><Label htmlFor="rule-effect">What should happen?</Label><Select id="rule-effect" value={effect} onChange={e => setEffect(e.target.value)}><option value="deny">Block the action</option><option value="escalate">Require review</option></Select></div></div>}

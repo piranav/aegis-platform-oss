@@ -4,6 +4,8 @@ Constraints are the canonical kernel objects. Existing rule IDs, API keys, DSL
 sources, and rule endpoints remain compatible. Physical rule tables are retained;
 the kernel exports `Constraint`, `ConstraintVersion`, and `ConstraintAssignment`.
 
+For syntax and tested examples, see [Writing Aegis rules](RULE_DSL.md).
+
 ## Publication
 
 `constraint "name"` and legacy `policy "name"` declarations are accepted. The
